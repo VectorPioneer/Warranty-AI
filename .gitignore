@@ -1,0 +1,39 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# next.js
+/.next/
+/out/
+/build
+next-env.d.ts
+*.tsbuildinfo
+
+# env — never commit real secrets
+.env
+.env.local
+.env*.local
+
+# sqlite (zero-setup local db)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# testing
+/coverage
+
+# logs (dev server / install / build output)
+*.log
+
+# editor / os
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+
+# archived original (corrupted) scaffold — kept locally, not committed
+/.archive
+.integrity-canary.txt

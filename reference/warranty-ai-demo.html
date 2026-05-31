@@ -1,0 +1,615 @@
+<!-- Warranty AI — Service & Warranty Operations Assistant (Proof of Concept)
+     Self-contained demo. Real keyword (TF-IDF) retrieval over a product-manual +
+     warranty corpus, then a live Claude call to classify, route, make a warranty
+     determination, and draft a cited agent reply. Fictional brand: Ironbark Outdoor Co. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warranty AI — Service & Warranty Operations</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --bg:#15110d;
+    --bg-2:#1b1610;
+    --surface:#211b14;
+    --surface-2:#272018;
+    --line:#3a3025;
+    --line-soft:#2e261d;
+    --ink:#f3ebdd;
+    --ink-2:#d8ccb8;
+    --mut:#9d8f7a;
+    --mut-2:#7d715f;
+    --ember:#ef7a3d;
+    --ember-2:#ff905a;
+    --ember-dim:#7a4123;
+    --sage:#86b06d;
+    --amber:#e3ad44;
+    --clay:#dd5d3e;
+    --sky:#7fa6c4;
+    --radius:14px;
+    --radius-sm:9px;
+    --mono:"IBM Plex Mono",ui-monospace,monospace;
+    --sans:"IBM Plex Sans",system-ui,sans-serif;
+    --disp:"Fraunces",Georgia,serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:var(--sans);
+    color:var(--ink);
+    background:var(--bg);
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+    position:relative;
+    overflow-x:hidden;
+  }
+  /* atmosphere: ember glow + faint grain */
+  body::before{
+    content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:
+      radial-gradient(1100px 520px at 78% -8%, rgba(239,122,61,.16), transparent 60%),
+      radial-gradient(900px 600px at 5% 110%, rgba(134,176,109,.06), transparent 55%);
+  }
+  body::after{
+    content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.035;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .wrap{position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:26px 22px 70px}
+
+  /* header */
+  header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+  .brand{display:flex;align-items:center;gap:13px}
+  .mark{width:42px;height:42px;border-radius:11px;display:grid;place-items:center;
+    background:linear-gradient(155deg,#2a2118,#1a1510);border:1px solid var(--line);box-shadow:0 6px 22px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.04)}
+  .brand h1{font-family:var(--disp);font-weight:600;font-size:25px;letter-spacing:-.01em;margin:0;line-height:1}
+  .brand .sub{font-family:var(--mono);font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:var(--mut);margin-top:5px}
+  .hbadges{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .pill{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;
+    padding:6px 11px;border-radius:999px;border:1px solid var(--line);color:var(--mut);background:rgba(0,0,0,.18)}
+  .pill.live{color:var(--sage);border-color:#3c5234}
+  .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--sage);margin-right:6px;
+    box-shadow:0 0 0 0 rgba(134,176,109,.6);animation:pulse 2.4s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(134,176,109,.5)}70%{box-shadow:0 0 0 6px rgba(134,176,109,0)}100%{box-shadow:0 0 0 0 rgba(134,176,109,0)}}
+
+  .lede{font-family:var(--disp);font-size:16px;color:var(--ink-2);max-width:760px;margin:0 0 22px;line-height:1.55;font-weight:400}
+  .lede b{color:var(--ember-2);font-weight:600}
+
+  /* layout */
+  .grid{display:grid;grid-template-columns:minmax(0,0.92fr) minmax(0,1.28fr);gap:18px;align-items:start}
+  @media (max-width:900px){.grid{grid-template-columns:1fr}}
+
+  .panel{background:linear-gradient(180deg,var(--surface),var(--bg-2));border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 18px 48px rgba(0,0,0,.34);overflow:hidden;animation:rise .6s cubic-bezier(.2,.7,.2,1) both}
+  .panel.b{animation-delay:.09s}
+  @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+  .phead{display:flex;align-items:center;gap:10px;padding:15px 18px;border-bottom:1px solid var(--line-soft);background:rgba(0,0,0,.16)}
+  .phead .ix{font-family:var(--mono);font-size:11px;color:var(--ember);border:1px solid var(--ember-dim);border-radius:6px;padding:2px 7px;letter-spacing:.05em}
+  .phead h2{font-family:var(--mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2);margin:0;font-weight:500}
+  .pbody{padding:18px}
+
+  /* incoming */
+  .samples{display:flex;flex-direction:column;gap:9px;margin-bottom:16px}
+  .slabel{font-family:var(--mono);font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--mut-2);margin:2px 0 4px}
+  .sample{text-align:left;width:100%;cursor:pointer;background:var(--surface-2);border:1px solid var(--line-soft);
+    border-radius:var(--radius-sm);padding:11px 13px;color:var(--ink-2);font-family:var(--sans);font-size:13.2px;line-height:1.45;
+    transition:border-color .18s,transform .18s,background .18s;display:flex;gap:10px;align-items:flex-start}
+  .sample:hover{border-color:var(--ember-dim);background:#2c241b;transform:translateX(2px)}
+  .sample .tg{font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);
+    border:1px solid var(--line);border-radius:5px;padding:3px 6px;white-space:nowrap;margin-top:1px;flex:none}
+  .sample .tx{flex:1}
+  .sample.sel{border-color:var(--ember);background:#2e251a}
+
+  textarea{width:100%;min-height:120px;resize:vertical;background:#17120c;border:1px solid var(--line);border-radius:var(--radius-sm);
+    color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.55;padding:13px 14px;outline:none;transition:border-color .18s}
+  textarea:focus{border-color:var(--ember)}
+  textarea::placeholder{color:var(--mut-2)}
+  .runrow{display:flex;align-items:center;gap:12px;margin-top:13px}
+  .run{appearance:none;border:none;cursor:pointer;font-family:var(--mono);font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:600;
+    color:#1a1109;background:linear-gradient(180deg,var(--ember-2),var(--ember));padding:13px 20px;border-radius:10px;
+    box-shadow:0 8px 22px rgba(239,122,61,.28), inset 0 1px 0 rgba(255,255,255,.25);transition:transform .15s,box-shadow .15s,filter .15s}
+  .run:hover{transform:translateY(-1px);filter:brightness(1.05)}
+  .run:active{transform:translateY(0)}
+  .run:disabled{filter:grayscale(.6) brightness(.8);cursor:not-allowed;transform:none;box-shadow:none}
+  .hint{font-family:var(--mono);font-size:10.5px;color:var(--mut-2);letter-spacing:.04em}
+
+  /* workspace states */
+  .empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:54px 26px;color:var(--mut)}
+  .empty .big{font-family:var(--disp);font-size:20px;color:var(--ink-2);margin-bottom:7px;font-weight:500}
+  .empty .sm{font-size:13px;max-width:330px}
+  .empty svg{margin-bottom:16px;opacity:.7}
+
+  .stage{padding:30px 22px}
+  .stepline{display:flex;align-items:center;gap:11px;padding:11px 0;color:var(--mut);font-family:var(--mono);font-size:12.5px;letter-spacing:.03em;border-bottom:1px dashed var(--line-soft)}
+  .stepline:last-child{border-bottom:none}
+  .stepline.done{color:var(--ink-2)}
+  .stepline.active{color:var(--ember-2)}
+  .sdot{width:15px;height:15px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center}
+  .stepline.done .sdot{border-color:var(--sage);background:var(--sage)}
+  .stepline.active .sdot{border-color:var(--ember-2)}
+  .spin{width:9px;height:9px;border-radius:50%;border:2px solid var(--ember-2);border-top-color:transparent;animation:sp .7s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .chk{width:9px;height:9px;color:#15110d}
+
+  /* results */
+  .res{padding:18px;display:flex;flex-direction:column;gap:16px}
+  .res.show{animation:rise .45s ease both}
+  .card{border:1px solid var(--line-soft);border-radius:var(--radius-sm);background:rgba(0,0,0,.14);overflow:hidden}
+  .card > .ch{display:flex;align-items:center;gap:8px;padding:10px 13px;border-bottom:1px solid var(--line-soft);
+    font-family:var(--mono);font-size:10.5px;letter-spacing:.15em;text-transform:uppercase;color:var(--mut)}
+  .card > .cb{padding:14px}
+
+  .tags{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+  .tag{font-family:var(--mono);font-size:11px;letter-spacing:.04em;padding:6px 10px;border-radius:7px;border:1px solid var(--line);
+    display:flex;align-items:center;gap:7px;background:rgba(0,0,0,.2)}
+  .tag .k{color:var(--mut-2);text-transform:uppercase;font-size:9.5px;letter-spacing:.1em}
+  .tag .v{color:var(--ink)}
+  .tag.cat .v{color:var(--sky)}
+  .prio-Urgent{border-color:#6e2e22}.prio-Urgent .v{color:var(--clay)}
+  .prio-High{border-color:#6a4f1c}.prio-High .v{color:var(--amber)}
+  .prio-Normal{border-color:var(--line)}.prio-Normal .v{color:var(--ink-2)}
+  .prio-Low{border-color:var(--line-soft)}.prio-Low .v{color:var(--mut)}
+  .summary{font-size:14px;color:var(--ink-2);line-height:1.5}
+
+  .warr{display:flex;gap:13px;align-items:flex-start;padding:13px;border-radius:8px;border:1px solid var(--line-soft);background:rgba(0,0,0,.18)}
+  .wbadge{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.04em;padding:7px 11px;border-radius:7px;white-space:nowrap;flex:none;border:1px solid}
+  .w-covered{color:var(--sage);border-color:#3c5234;background:rgba(134,176,109,.08)}
+  .w-not{color:var(--clay);border-color:#6e2e22;background:rgba(221,93,62,.08)}
+  .w-review{color:var(--amber);border-color:#6a4f1c;background:rgba(227,173,68,.08)}
+  .w-na{color:var(--mut);border-color:var(--line)}
+  .wreason{font-size:13.3px;color:var(--ink-2);line-height:1.5}
+
+  .reply{font-size:14.2px;line-height:1.68;color:var(--ink);white-space:pre-wrap}
+  .reply .cite{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 4px;margin:0 1px;
+    font-family:var(--mono);font-size:10.5px;font-weight:600;color:var(--ember-2);background:rgba(239,122,61,.12);
+    border:1px solid var(--ember-dim);border-radius:5px;cursor:pointer;vertical-align:baseline;transition:background .15s,transform .15s}
+  .reply .cite:hover{background:rgba(239,122,61,.25);transform:translateY(-1px)}
+  .replyfoot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:13px;padding-top:12px;border-top:1px solid var(--line-soft)}
+  .review-note{font-family:var(--mono);font-size:10.5px;color:var(--amber);letter-spacing:.04em;display:flex;align-items:center;gap:7px}
+  .copy{appearance:none;cursor:pointer;font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;
+    color:var(--ink-2);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:8px 13px;transition:border-color .15s,color .15s}
+  .copy:hover{border-color:var(--ember-dim);color:var(--ember-2)}
+
+  /* sources */
+  .src{border:1px solid var(--line-soft);border-radius:8px;padding:11px 12px;margin-bottom:9px;background:rgba(0,0,0,.14);transition:border-color .25s,background .25s}
+  .src:last-child{margin-bottom:0}
+  .src.hl{border-color:var(--ember);background:#2a2118;box-shadow:0 0 0 1px var(--ember-dim)}
+  .srctop{display:flex;align-items:center;gap:9px;margin-bottom:6px;flex-wrap:wrap}
+  .srcn{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--ember-2);border:1px solid var(--ember-dim);border-radius:5px;padding:2px 7px;flex:none}
+  .srcmeta{font-family:var(--mono);font-size:10.5px;color:var(--mut);letter-spacing:.03em}
+  .srcmeta .prod{color:var(--ink-2)}
+  .srcmeta .typ{color:var(--sky)}
+  .srctitle{font-size:13.4px;color:var(--ink-2);font-weight:500;margin-bottom:5px}
+  .srctext{font-size:12.4px;color:var(--mut);line-height:1.5}
+  .relbar{height:4px;border-radius:3px;background:var(--line-soft);margin-top:9px;overflow:hidden}
+  .relbar > i{display:block;height:100%;background:linear-gradient(90deg,var(--ember),var(--ember-2));border-radius:3px}
+  .relpct{font-family:var(--mono);font-size:10px;color:var(--mut-2);margin-top:4px;letter-spacing:.04em}
+
+  .err{padding:16px;border:1px solid #6e2e22;background:rgba(221,93,62,.07);border-radius:8px;color:var(--ink-2);font-size:13.4px;line-height:1.5}
+  .err b{color:var(--clay)}
+  .retry{margin-top:11px}
+
+  /* how it works */
+  .how{margin-top:20px;border:1px solid var(--line-soft);border-radius:var(--radius);background:linear-gradient(180deg,var(--surface),var(--bg-2));overflow:hidden}
+  .how summary{cursor:pointer;list-style:none;padding:15px 18px;font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2);display:flex;align-items:center;gap:10px}
+  .how summary::-webkit-details-marker{display:none}
+  .how summary .cv{color:var(--ember);transition:transform .2s}
+  .how[open] summary .cv{transform:rotate(90deg)}
+  .howbody{padding:4px 18px 20px;border-top:1px solid var(--line-soft)}
+  .pipe{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 18px}
+  .pstep{font-family:var(--mono);font-size:11px;color:var(--ink-2);border:1px solid var(--line);border-radius:7px;padding:8px 11px;background:rgba(0,0,0,.2)}
+  .pstep span{color:var(--ember-2)}
+  .parr{color:var(--mut-2);font-family:var(--mono)}
+  .note{font-size:13.2px;color:var(--mut);line-height:1.6;margin:9px 0}
+  .note b{color:var(--ink-2);font-weight:600}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:6px}
+  @media (max-width:680px){.cols{grid-template-columns:1fr}}
+  .cols h4{font-family:var(--mono);font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--mut-2);margin:0 0 8px}
+  .cols ul{margin:0;padding-left:17px}
+  .cols li{font-size:12.8px;color:var(--ink-2);line-height:1.55;margin-bottom:5px}
+  .cols li b{color:var(--ember-2)}
+
+  footer{margin-top:26px;text-align:center;font-family:var(--mono);font-size:10.5px;color:var(--mut-2);letter-spacing:.05em;line-height:1.7}
+  footer b{color:var(--mut)}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="mark" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+          <path d="M12 2c1.6 3 .4 4.6-.7 6.1C10 9.9 9.2 11.3 9.5 13c-1.2-.6-2-1.8-2.1-3.4C5.8 11 5 12.9 5 14.8 5 18.2 8 21 12 21s7-2.8 7-6.2c0-3.4-2.2-5.6-3.6-7.5C14 5.3 13.4 3.6 12 2z" fill="url(#g)"/>
+          <defs><linearGradient id="g" x1="5" y1="2" x2="19" y2="21" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#ffb077"/><stop offset="1" stop-color="#ef7a3d"/></linearGradient></defs>
+        </svg>
+      </div>
+      <div>
+        <h1>Warranty&nbsp;AI</h1>
+        <div class="sub">Service &amp; Warranty Operations</div>
+      </div>
+    </div>
+    <div class="hbadges">
+      <span class="pill">Ironbark Outdoor Co.</span>
+      <span class="pill">Proof of Concept</span>
+      <span class="pill live"><span class="dot"></span>Claude · connected</span>
+    </div>
+  </header>
+
+  <p class="lede">One incoming customer message in &rarr; the assistant <b>retrieves</b> from the product manuals &amp; warranty policy, then <b>classifies, routes, rules on warranty, and drafts a cited reply</b> an agent can send. The same intelligence layer across barbecues, outdoor kitchens, camping and accessories.</p>
+
+  <div class="grid">
+    <!-- LEFT: incoming -->
+    <section class="panel">
+      <div class="phead"><span class="ix">01</span><h2>Incoming Enquiry</h2></div>
+      <div class="pbody">
+        <div class="slabel">Try a sample customer message</div>
+        <div class="samples" id="samples"></div>
+        <div class="slabel" style="margin-top:6px">…or paste your own</div>
+        <textarea id="msg" placeholder="Paste a customer email or support question here. e.g. 'My Drovers 4B won't light, I've had it 14 months…'"></textarea>
+        <div class="runrow">
+          <button class="run" id="run">Run triage &amp; draft reply</button>
+          <span class="hint" id="hint">retrieval is instant · reply takes a few seconds</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: workspace -->
+    <section class="panel b">
+      <div class="phead"><span class="ix">02</span><h2>Triage &amp; Grounded Response</h2></div>
+      <div class="pbody" id="work" style="padding:0">
+        <div class="empty" id="empty">
+          <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 4h16v12H7l-3 3V4z"/><path d="M8 9h8M8 12h5"/>
+          </svg>
+          <div class="big">Nothing in the queue yet</div>
+          <div class="sm">Pick a sample on the left or paste a customer message, then run it. You'll see what the assistant retrieved, how it triaged the ticket, and the reply it drafted.</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- HOW IT WORKS -->
+  <details class="how">
+    <summary><span class="cv">▶</span> How this works &nbsp;·&nbsp; architecture &amp; honest scope</summary>
+    <div class="howbody">
+      <div class="pipe">
+        <span class="pstep"><span>1</span> Ingest manuals + warranty policy</span><span class="parr">→</span>
+        <span class="pstep"><span>2</span> Chunk &amp; index</span><span class="parr">→</span>
+        <span class="pstep"><span>3</span> Retrieve top matches</span><span class="parr">→</span>
+        <span class="pstep"><span>4</span> Ground the model</span><span class="parr">→</span>
+        <span class="pstep"><span>5</span> Classify · route · rule</span><span class="parr">→</span>
+        <span class="pstep"><span>6</span> Draft cited reply</span>
+      </div>
+      <p class="note"><b>What's real in this demo:</b> a working corpus of product-manual and warranty chunks across five products, genuine keyword (TF‑IDF) retrieval scored live in your browser, and a real Claude call that is <b>grounded only on the retrieved sources</b> — it will not invent part numbers, warranty durations or policy. Every claim is cited back to a source you can read.</p>
+      <div class="cols">
+        <div>
+          <h4>This PoC (today)</h4>
+          <ul>
+            <li><b>Keyword/TF‑IDF</b> retrieval over a small hand-built corpus</li>
+            <li>Single-message triage + drafted reply, agent-in-the-loop</li>
+            <li>Five products, one warranty policy, illustrative data</li>
+          </ul>
+        </div>
+        <div>
+          <h4>Production build (Phase 2)</h4>
+          <ul>
+            <li><b>Vector embeddings</b> (e.g. pgvector) + hybrid search over your full manual / diagram / email archive</li>
+            <li>Live <b>warranty records</b> &amp; purchase dates → automated covered/not-covered with real dates</li>
+            <li>Connectors to your <b>helpdesk</b> (Front/Zendesk) &amp; <b>Microsoft 365</b>; auto-route into real queues</li>
+            <li>KPI dashboards + recurring-fault trend detection with spend caps from day one</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </details>
+
+  <footer>
+    <div><b>Demonstration build.</b> Ironbark Outdoor Co. is a fictional brand; products, part numbers and warranty terms are illustrative.</div>
+    <div>Built by Stefan Pantelich · grounded retrieval-augmented generation on Anthropic Claude.</div>
+  </footer>
+</div>
+
+<script>
+/* ============================== CORPUS ==============================
+   Product-manual + warranty chunks. type ∈ troubleshooting|spec|parts|care|warranty */
+const CORPUS = [
+  { id:1, product:"Drovers 4B Gas BBQ", type:"troubleshooting", page:18, title:"Burners click but will not light",
+    text:"If the igniter clicks on all burners but none light, the gas regulator has usually entered its safety bypass (excess-flow lockout) from a control knob being opened too quickly or the cylinder valve opened with a burner on. Reset it: turn all knobs and the cylinder valve OFF, disconnect the regulator from the cylinder, wait 30 seconds, reconnect, then open the cylinder valve slowly and fully before lighting one burner at a time. Also confirm the cylinder has gas, replace the AA battery in the ignition module, check the electrode-to-burner gap (3-5mm) and clear any blocked burner ports. The match-light hole on the right allows manual lighting." },
+  { id:2, product:"Drovers 4B Gas BBQ", type:"troubleshooting", page:19, title:"Low, yellow or uneven flame",
+    text:"Persistent low or yellow flames across all burners point to the regulator sitting in bypass — perform the regulator reset (knobs off, disconnect 30s, reconnect, open cylinder slowly). Uneven heat on a single burner is usually a spider or insect nest blocking the venturi tube; remove the burner and clear the tube. Always use the correct LPG cylinder and the supplied regulator; incorrect gas type or a non-approved regulator causes poor performance and voids warranty." },
+  { id:3, product:"Drovers 4B Gas BBQ", type:"spec", page:6, title:"Specifications",
+    text:"Drovers 4B: four 304-stainless tube burners, total rated input 52 MJ/h, LPG only, supplied R-29 regulator at 2.75 kPa. Cooking surface 304 stainless with porcelain cast-iron grates. Push-button piezo + AA battery ignition. Hood-mounted thermometer." },
+  { id:4, product:"Drovers 4B Gas BBQ", type:"parts", page:32, title:"Exploded diagram — replacement parts",
+    text:"Drovers 4B parts (see exploded diagram, p.32): stainless burner tube BT-4S (x4), flame tamer / heat diffuser FT-200 (x4), porcelain cast-iron grate CG-46, ignition battery module IG-AA, ignition electrode EL-12, control knob KN-07, R-29 LPG regulator with hose." },
+  { id:5, product:"Station Kitchen 1800", type:"spec", page:7, title:"Specifications",
+    text:"Station Kitchen 1800 built-in outdoor kitchen module: three main burners plus an enclosed wok side burner, 304-stainless cookbox, lockable cabinet storage. Supplied for LPG; natural-gas conversion via kit CK-NG. Total rated input 64 MJ/h." },
+  { id:6, product:"Station Kitchen 1800", type:"troubleshooting", page:21, title:"Rust on burner tubes or cookbox",
+    text:"Light surface rust or tea-staining on stainless from coastal or humid air is cosmetic and wipes back with a stainless cleaner — it is not a structural fault. By contrast, rust that has perforated a burner tube or eaten through the cookbox wall, causing holes, flame distortion or gas escaping, is a material defect and should be raised as a warranty claim with photos. Cover the unit when not in use and clean after cooking to reduce surface marking." },
+  { id:7, product:"Coalfield Kamado", type:"troubleshooting", page:15, title:"Cannot reach or hold temperature",
+    text:"The Coalfield ceramic kamado is controlled by the top and bottom vents — open both wide to climb in temperature, close them down to hold low-and-slow. If it overshoots or won't settle, make smaller vent changes and wait 10 minutes between them. A unit that runs away or will not get hot usually has a worn or misaligned felt gasket (CF-GSK) leaking air at the lid — inspect and replace the gasket. Use lump charcoal rather than briquettes for cleaner temperature control." },
+  { id:8, product:"Coalfield Kamado", type:"parts", page:28, title:"Exploded diagram — replacement parts",
+    text:"Coalfield parts (exploded diagram, p.28): ceramic firebox CF-FB, heat deflector / pizza stone CF-DEF, lid felt gasket CF-GSK, stainless top vent CF-TV, hinge tension spring CF-HS, bamboo side shelves CF-SH." },
+  { id:9, product:"Coalfield Kamado", type:"care", page:24, title:"Ceramic care & cracking",
+    text:"Fine hairline surface lines in the glaze (crazing) are normal in ceramic and do not affect performance. A structural crack that goes through the ceramic body is different and, if not caused by impact, thermal shock from a rapid temperature spike, or trapped moisture freezing, may be a manufacturing defect. Heat the kamado gradually, never pour cold water on hot ceramic, and store dry or covered." },
+  { id:10, product:"Swagman Camp Stove", type:"troubleshooting", page:9, title:"Flame too high, will not simmer",
+    text:"If the Swagman flame is large and cannot be turned low enough to simmer, check how gas is supplied. Running directly off a screw-on canister gives limited fine control; for proper simmer control use the supplied hose-and-regulator to a refillable cylinder, which delivers a steady regulated pressure. Turn the control valve to its lowest detent slowly. Performance also drops in very cold or high-altitude conditions; warm the canister in your hands." },
+  { id:11, product:"Swagman Camp Stove", type:"spec", page:4, title:"Specifications",
+    text:"Swagman portable two-burner camping stove: total rated input 14 MJ/h, piezo ignition, runs on a screw-on butane/propane canister or, via the supplied hose and regulator, a refillable LPG cylinder. Folding wind shields. Weight 4.1 kg." },
+  { id:12, product:"Skyline Patio Heater", type:"troubleshooting", page:11, title:"Flame lights then goes out",
+    text:"If the Skyline lights but the flame dies after a few seconds, the thermocouple has not heated enough — hold the control knob in for 20-30 seconds after the pilot lights before releasing. A flame that cuts out later is often the oxygen-depletion sensor (ODS) or the tip-over switch doing its job: ensure the heater is upright on level ground and used outdoors with airflow. Shield the burner from strong wind." },
+  { id:13, product:"Skyline Patio Heater", type:"care", page:5, title:"Safety features",
+    text:"The Skyline includes an oxygen-depletion sensor (ODS) that shuts gas off if oxygen drops, and a tip-over switch that cuts gas if the heater is knocked over. It is for outdoor, well-ventilated use only and must never be operated indoors or in an enclosed space. Both safety devices are normal operation, not faults." },
+  { id:14, product:"All products", type:"warranty", page:40, title:"Warranty — coverage periods",
+    text:"Ironbark domestic warranty periods from date of purchase: stainless steel burners, cookbox and firebox — 5 years; cast-iron grates and flame tamers — 2 years; ignition systems, electrodes, batteries, electronic components and rotisserie motors — 1 year; hoses, regulators, control knobs, wheels, castors and thermometers (wear items) — 1 year; ceramic components on the Coalfield kamado — 3 years against manufacturing defect. Portable camping appliances (Swagman) carry a 1-year total warranty." },
+  { id:15, product:"All products", type:"warranty", page:41, title:"Warranty — exclusions",
+    text:"Not covered: surface rust, tea-staining, discolouration, fading, paint and powder-coat finish, and seasoning effects, which are cosmetic. Also excluded is damage from misuse, accident, incorrect gas type, unapproved parts or modification, inadequate cleaning or maintenance, and any commercial or rental use (the warranty is for domestic use only). Consumables such as batteries and pizza stones are excluded." },
+  { id:16, product:"All products", type:"warranty", page:42, title:"Warranty — how to claim",
+    text:"To make a claim, supply the model name, serial number, date and proof of purchase, and photos of the fault. Registering the product within 60 days of purchase speeds claims. Approved claims have the faulty covered part replaced free of charge; freight is handled per the current returns policy. Assessment is on the covered component, not the whole appliance." },
+];
+
+/* synonym expansion to lift recall (a real, lightweight RAG technique) */
+const SYN = {
+  light:["ignite","ignition","spark","lighting","fire"], ignite:["light","ignition","spark"],
+  spark:["ignite","ignition","light"], wont:["will","not","won","cannot","cant"],
+  rust:["rusted","rusting","corrosion","corroded","rusty"], hole:["holes","perforated","perforation"],
+  flame:["flames","burner"], simmer:["low","turn","control","adjust"], refund:["replacement","money","return"],
+  covered:["warranty","guarantee","cover","claim"], warranty:["covered","guarantee","claim","cover"],
+  part:["parts","replacement","spare","diagram"], crack:["cracked","cracking","crazing"],
+  temperature:["temp","heat","hot","hotter"], gasket:["seal","felt"],
+};
+const STOP = new Set("a an the is are was were be been being to of in on at for and or but with from this that these those it its as by we our you your i me my they them he she his her about have has had do does did so if then than into out up down over under not no yes can could will would should may might just get got it's i've i'm".split(" "));
+
+function tokenize(s){
+  const base = (s||"").toLowerCase().replace(/[^a-z0-9\s]/g," ").split(/\s+/).filter(w=>w && w.length>1 && !STOP.has(w));
+  const out=[]; for(const w of base){ out.push(w); if(SYN[w]) for(const e of SYN[w]) out.push(e); }
+  return out;
+}
+/* build TF-IDF index */
+const N = CORPUS.length;
+const df = {};
+const DOCS = CORPUS.map(c=>{
+  const toks = tokenize(c.title+" "+c.product+" "+c.type+" "+c.text);
+  const tf={}; toks.forEach(t=>tf[t]=(tf[t]||0)+1);
+  Object.keys(tf).forEach(t=>df[t]=(df[t]||0)+1);
+  return {c, tf, len:toks.length};
+});
+const idf = {}; Object.keys(df).forEach(t=>idf[t]=Math.log((N+1)/(df[t]+0.5)));
+
+function retrieve(query, k){
+  const q = tokenize(query); if(!q.length) return [];
+  const prodHints = CORPUS.map(c=>c.product.toLowerCase());
+  const scored = DOCS.map(d=>{
+    let s=0; const seen={};
+    for(const t of q){ if(d.tf[t] && !seen[t]){ s += (1+Math.log(d.tf[t])) * (idf[t]||0); seen[t]=1; } }
+    // boost if a product name token appears in query
+    const ql = query.toLowerCase();
+    const pname = d.c.product.toLowerCase().split(" ")[0];
+    if(pname.length>3 && ql.includes(pname)) s *= 1.6;
+    // small boost so warranty policy surfaces on coverage questions
+    if(d.c.type==="warranty" && /(warrant|cover|claim|guarantee|refund|years|year)/.test(ql)) s += 1.2;
+    return {chunk:d.c, score:s};
+  }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,k);
+  const max = scored.length?scored[0].score:1;
+  scored.forEach(x=>x.rel = Math.max(8, Math.round(x.score/max*100)));
+  return scored;
+}
+
+/* ============================== SAMPLES ============================== */
+const SAMPLES = [
+  { tag:"Ignition", text:"We bought our Drovers 4B about 14 months ago. The igniter clicks on every burner but none of them will light anymore. I can still light it with a match through the hole and it runs fine after that. Is the ignition covered, and how do I fix it?" },
+  { tag:"Rust", text:"I've had the Station Kitchen 1800 for just over three years. The burner tubes have rusted through — there are actual holes and the flames are uneven now. Everything else looks okay. Can I get replacement burners under warranty?" },
+  { tag:"Camping", text:"Just got the Swagman two-burner for a camping trip last month. The flame is huge and I can't turn it down low enough to simmer, it scorches everything. Is it faulty?" },
+  { tag:"Parts", text:"Hi, could you tell me the part numbers for the heat deflector stone and the lid gasket on the Coalfield kamado? I'd like to order replacements." },
+  { tag:"Complaint", text:"This is the THIRD season my BBQ has given me grief. Now the whole hood is rusting and the paint is peeling off after barely two years of light use. This is unacceptable for the price — I want a refund or a replacement unit." },
+];
+
+/* ============================== UI ============================== */
+const $=s=>document.querySelector(s);
+const msg=$("#msg"), runBtn=$("#run"), work=$("#work");
+let lastSources=[];
+
+const samplesEl=$("#samples");
+SAMPLES.forEach((s,i)=>{
+  const b=document.createElement("button");
+  b.className="sample"; b.type="button";
+  b.innerHTML=`<span class="tg">${s.tag}</span><span class="tx">${escapeHtml(s.text)}</span>`;
+  b.addEventListener("click",()=>{
+    document.querySelectorAll(".sample").forEach(x=>x.classList.remove("sel"));
+    b.classList.add("sel"); msg.value=s.text; msg.focus();
+  });
+  samplesEl.appendChild(b);
+});
+
+function escapeHtml(s){return (s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+const TYPE_LABEL={troubleshooting:"Troubleshooting",spec:"Specifications",parts:"Parts",care:"Care",warranty:"Warranty policy"};
+
+function sourcesHTML(sources){
+  return sources.map((x,i)=>{
+    const c=x.chunk;
+    return `<div class="src" id="src-${i+1}">
+      <div class="srctop">
+        <span class="srcn">${i+1}</span>
+        <span class="srcmeta"><span class="prod">${escapeHtml(c.product)}</span> · <span class="typ">${TYPE_LABEL[c.type]}</span> · p.${c.page}</span>
+      </div>
+      <div class="srctitle">${escapeHtml(c.title)}</div>
+      <div class="srctext">${escapeHtml(c.text)}</div>
+      <div class="relbar"><i style="width:${x.rel}%"></i></div>
+      <div class="relpct">retrieval match ${x.rel}%</div>
+    </div>`;
+  }).join("");
+}
+
+function loadingHTML(){
+  return `<div class="stage">
+    <div class="stepline done" id="st1"><span class="sdot"><svg class="chk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></span>Retrieved ${lastSources.length} sources from the knowledge base</div>
+    <div class="stepline active" id="st2"><span class="sdot"><span class="spin"></span></span><span id="st2t">Classifying &amp; routing the ticket…</span></div>
+    <div class="stepline" id="st3"><span class="sdot"></span>Drafting a grounded reply</div>
+  </div>`;
+}
+
+function buildPrompt(customer, sources){
+  const srcText = sources.map((x,i)=>{
+    const c=x.chunk;
+    return `[${i+1}] (${c.product} — ${TYPE_LABEL[c.type]} — ${c.title}, p.${c.page})\n${c.text}`;
+  }).join("\n\n");
+  return `You are "Warranty AI", the service & warranty operations assistant for Ironbark Outdoor Co. (barbecues, outdoor kitchens, camping gear, patio heaters).
+
+You are given ONE customer message and a set of numbered KNOWLEDGE SOURCES retrieved from the product manuals and warranty policy. Using ONLY these sources plus the customer message, do four things: classify the enquiry, route it, decide the warranty position, and draft a concise reply an agent could send with light edits.
+
+Rules:
+- Ground everything in the sources. NEVER invent part numbers, warranty durations, prices or policies that are not in the sources. If the sources do not answer something, say so and route for human review.
+- For warranty: compare the faulty component against the coverage periods and exclusions in the sources, using the time-owned the customer states. If they don't give a date, set status "Needs review" and ask for proof of purchase. Cosmetic issues (rust staining, paint, discolouration) are excluded; perforation/structural failure of a covered component is a defect.
+- Cite sources inline in the reply using [n] matching the numbers below. Only cite provided sources.
+- The reply is a draft for an agent (agent-in-the-loop), warm and professional, 60-130 words, no salutation placeholder beyond "Hi there,".
+
+Return ONLY a single JSON object, no markdown, no backticks, with exactly these keys:
+{
+ "category": one of ["Warranty claim","Troubleshooting","Parts request","Product info","Complaint","Other"],
+ "priority": one of ["Urgent","High","Normal","Low"],
+ "queue": one of ["Warranty Team","Technical Support","Spare Parts","General Enquiries","Escalations / Manager"],
+ "summary": one sentence (max 22 words),
+ "warranty": { "status": one of ["Likely covered","Likely not covered","Needs review","Not applicable"], "reason": one or two sentences citing the relevant source [n] },
+ "reply": "the drafted reply with [n] citations",
+ "citations": [array of the source numbers you actually cited, as integers]
+}
+
+CUSTOMER MESSAGE:
+${customer}
+
+KNOWLEDGE SOURCES:
+${srcText}
+
+Return the JSON now.`;
+}
+
+async function callClaude(prompt){
+  const res = await fetch("https://api.anthropic.com/v1/messages",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({
+      model:"claude-sonnet-4-20250514",
+      max_tokens:1000,
+      messages:[{role:"user",content:prompt}]
+    })
+  });
+  if(!res.ok){ throw new Error("API responded "+res.status); }
+  const data = await res.json();
+  const text = (data.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("\n").trim();
+  let clean = text.replace(/^```(?:json)?/i,"").replace(/```$/,"").trim();
+  // grab the outermost JSON object if the model added stray prose
+  const a=clean.indexOf("{"), b=clean.lastIndexOf("}");
+  if(a>=0 && b>a) clean = clean.slice(a,b+1);
+  return JSON.parse(clean);
+}
+
+const PRIO=["Urgent","High","Normal","Low"];
+function wclass(s){ if(/covered/i.test(s)&&!/not/i.test(s))return"w-covered"; if(/not/i.test(s))return"w-not"; if(/review/i.test(s))return"w-review"; return"w-na"; }
+
+function renderResults(obj, sources){
+  const prio = PRIO.includes(obj.priority)?obj.priority:"Normal";
+  const wcls = wclass(obj.warranty?.status||"");
+  const replyHtml = escapeHtml(obj.reply||"").replace(/\[(\d+)\]/g,(m,n)=>`<button class="cite" data-n="${n}">${n}</button>`);
+
+  work.innerHTML = `<div class="res show">
+    <div class="card">
+      <div class="ch">▣ Ticket triage</div>
+      <div class="cb">
+        <div class="tags">
+          <span class="tag cat"><span class="k">Category</span><span class="v">${escapeHtml(obj.category||"—")}</span></span>
+          <span class="tag prio-${prio}"><span class="k">Priority</span><span class="v">${prio}</span></span>
+          <span class="tag"><span class="k">Route to</span><span class="v">${escapeHtml(obj.queue||"—")}</span></span>
+        </div>
+        <div class="summary">${escapeHtml(obj.summary||"")}</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="ch">⚖ Warranty determination</div>
+      <div class="cb">
+        <div class="warr">
+          <span class="wbadge ${wcls}">${escapeHtml(obj.warranty?.status||"Needs review")}</span>
+          <span class="wreason">${escapeHtml(obj.warranty?.reason||"").replace(/\[(\d+)\]/g,(m,n)=>`<button class="cite" data-n="${n}">${n}</button>`)}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="ch">✎ Drafted reply</div>
+      <div class="cb">
+        <div class="reply" id="replyText">${replyHtml}</div>
+        <div class="replyfoot">
+          <span class="review-note">● agent review before sending</span>
+          <button class="copy" id="copyBtn">Copy reply</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="ch">📚 Knowledge sources consulted</div>
+      <div class="cb">${sourcesHTML(sources)}</div>
+    </div>
+  </div>`;
+
+  // wire citations -> highlight source
+  document.querySelectorAll(".cite").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      const n=btn.getAttribute("data-n");
+      const el=document.getElementById("src-"+n);
+      if(el){ document.querySelectorAll(".src").forEach(s=>s.classList.remove("hl"));
+        el.classList.add("hl"); el.scrollIntoView({behavior:"smooth",block:"center"});
+        setTimeout(()=>el.classList.remove("hl"),2200); }
+    });
+  });
+  // copy
+  const cp=$("#copyBtn");
+  cp.addEventListener("click",()=>{
+    const plain=(obj.reply||"").replace(/\s*\[\d+\]/g,"");
+    navigator.clipboard?.writeText(plain).then(()=>{cp.textContent="Copied ✓";setTimeout(()=>cp.textContent="Copy reply",1600);})
+      .catch(()=>{cp.textContent="Copy failed";setTimeout(()=>cp.textContent="Copy reply",1600);});
+  });
+}
+
+function renderError(e){
+  work.innerHTML=`<div style="padding:18px">
+    <div class="err"><b>Couldn't reach the model.</b> The retrieval stage worked (sources are below), but the live reply request failed — usually a momentary network or rate-limit blip. <i>${escapeHtml(String(e&&e.message||e))}</i>
+    <div class="retry"><button class="run" id="retryBtn">Retry reply</button></div></div>
+    <div class="card" style="margin-top:16px"><div class="ch">📚 Knowledge sources retrieved</div><div class="cb">${sourcesHTML(lastSources)}</div></div>
+  </div>`;
+  $("#retryBtn").addEventListener("click",go);
+}
+
+let busy=false;
+async function go(){
+  const text=(msg.value||"").trim();
+  if(!text){ msg.focus(); msg.style.borderColor="var(--clay)"; setTimeout(()=>msg.style.borderColor="",900); return; }
+  if(busy) return; busy=true; runBtn.disabled=true; runBtn.textContent="Working…";
+
+  lastSources = retrieve(text, 4);
+  if(!lastSources.length) lastSources = CORPUS.slice(0,3).map((c,i)=>({chunk:c,rel:20}));
+  work.innerHTML = loadingHTML();
+
+  // cosmetic staged labels while the single request is in flight
+  const labels=["Classifying & routing the ticket…","Checking the warranty policy…","Drafting a grounded reply…"];
+  let li=0; const tick=setInterval(()=>{ li=(li+1)%labels.length; const t=$("#st2t"); if(t)t.textContent=labels[li]; },1100);
+
+  try{
+    const obj = await callClaude(buildPrompt(text, lastSources));
+    clearInterval(tick);
+    // briefly complete the steps for feel
+    const s2=$("#st2"), s3=$("#st3");
+    if(s2){s2.classList.remove("active");s2.classList.add("done");s2.querySelector(".sdot").innerHTML='<svg class="chk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg>';s2.querySelector("#st2t").textContent="Classified, routed & warranty assessed";}
+    if(s3){s3.classList.add("active");s3.querySelector(".sdot").innerHTML='<span class="spin"></span>';}
+    await new Promise(r=>setTimeout(r,260));
+    renderResults(obj, lastSources);
+  }catch(e){
+    clearInterval(tick);
+    renderError(e);
+  }finally{
+    busy=false; runBtn.disabled=false; runBtn.textContent="Run triage & draft reply";
+  }
+}
+runBtn.addEventListener("click",go);
+msg.addEventListener("keydown",e=>{ if((e.metaKey||e.ctrlKey)&&e.key==="Enter") go(); });
+</script>
