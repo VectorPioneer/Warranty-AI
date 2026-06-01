@@ -34,8 +34,13 @@ design).
    prompt in `src/lib/anthropic.ts`. The server reconciles `citations` with the `[n]` markers in the
    prose and strips out-of-range markers — keep that. **Do not remove `retrieveForTriage`'s warranty
    guarantee** (`src/lib/retrieval/triage-retrieval.ts`): it force-includes the policy chunks
-   (ids 14–16) for any possible warranty/defect message so a coverage call is always grounded
+   (ids 14–17) for any possible warranty/defect message so a coverage call is always grounded
    regardless of the customer's wording. The route must call `retrieveForTriage`, not the bare retriever.
+   **Id 17 (the statutory consumer-guarantees note) MUST stay in this set:** it is the *only* source
+   that grounds the `consumerLawConsideration` flag, and it does not surface lexically for a plainly
+   worded lapsed-major-component failure — so without the force-include the statutory differentiator
+   would silently lose its grounding. `WARRANTY_POLICY_IDS = [14, 15, 16, 17]` is asserted by a unit
+   test in `triage-retrieval.test.ts`; do not narrow it back to 14–16.
 
 4. **Retrieval stays behind the `Retriever` interface** (`src/lib/retrieval/types.ts`). Callers use
    `getRetriever()` and depend only on the interface. `KeywordRetriever` (TF-IDF) is the PoC
@@ -66,7 +71,8 @@ design).
 10. **`npm run typecheck` and `npm run test` must stay green.** TypeScript is strict.
 
 ## Warranty logic (must stay correct)
-Compare the faulty component to the coverage periods + exclusions (corpus ids 14–16) using the time
+Compare the faulty component to the coverage periods + exclusions (corpus ids 14–16; id 17 is the
+separate statutory consumer-guarantees note that grounds `consumerLawConsideration`) using the time
 the customer states they've owned the product. No date → "Needs review" + ask for proof of purchase.
 Cosmetic issues (surface rust, tea-staining, paint, discolouration, fading) are **excluded**;
 perforation / structural failure of a **covered** component is a defect. Canonical checks:

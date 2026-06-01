@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BRAND } from "@/lib/brand";
 
 /** Shared brand + nav header. `active` highlights the current page's nav pill. */
 export default function SiteHeader({ active }: { active: "console" | "dashboard" }) {
@@ -20,12 +21,12 @@ export default function SiteHeader({ active }: { active: "console" | "dashboard"
           </svg>
         </div>
         <div>
-          <h1>Warranty&nbsp;AI</h1>
-          <div className="sub">Service &amp; Warranty Operations</div>
+          <h1 style={{ whiteSpace: "nowrap" }}>{BRAND.name}</h1>
+          <div className="sub">{BRAND.tagline}</div>
         </div>
       </div>
       <nav className="hbadges">
-        <span className="pill">Ironbark Outdoor Co.</span>
+        <span className="pill">{BRAND.company}</span>
         <Link className={`pill${active === "console" ? " active" : ""}`} href="/">
           Triage Console
         </Link>

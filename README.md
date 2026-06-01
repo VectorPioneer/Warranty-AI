@@ -71,7 +71,8 @@ npm run smoke:parts  # parts lookups: asserts CF-DEF / CF-GSK / BT-4S surface, v
 | ------------------- | -------- | -------------------- | ------------------------------------------------------------------ |
 | `ANTHROPIC_API_KEY` | **yes**  | —                    | Server-only. **Never** prefix anything with `NEXT_PUBLIC_`.        |
 | `ANTHROPIC_MODEL`   | no       | `claude-sonnet-4-6`  | `claude-haiku-4-5` is the cheap high-volume option.                |
-| `DATABASE_URL`      | no       | — (uses SQLite)      | Set a Postgres URL for production (see "Going to Postgres").       |
+| `DATABASE_URL`      | no       | — (local SQLite)     | Hosted libsql/Turso URL (`libsql://…`) for production; `file:` for local. A Postgres URL needs the driver swap (see "Going to Postgres"). |
+| `LIBSQL_AUTH_TOKEN` | no       | —                    | Auth token for a remote libsql/Turso `DATABASE_URL`. `TURSO_AUTH_TOKEN` is also accepted. |
 | `SQLITE_PATH`       | no       | `./warranty.db`      | Path to the local SQLite file when `DATABASE_URL` is unset.        |
 
 ### Scripts
@@ -86,6 +87,37 @@ npm run smoke:parts  # parts lookups: asserts CF-DEF / CF-GSK / BT-4S surface, v
 | `npm run smoke`       | Live triage smoke test (needs key + dev server).               |
 | `npm run smoke:parts` | Live parts-finder smoke test.                                  |
 | `npm run db:generate` | Regenerate the Drizzle migration from `src/db/schema.ts`.      |
+
+---
+
+## Deploy to a public URL (Vercel + Turso)
+
+Vercel's filesystem is ephemeral, so a local SQLite file won't persist there. Use a hosted **libsql**
+database ([Turso](https://turso.tech)) — the **same `@libsql/client` driver and `src/db/schema.ts`,
+no dialect change**. Only the connection env vars differ.
+
+1. **Create the database** once with the [Turso CLI](https://docs.turso.tech):
+   ```bash
+   turso db create warranty-ai
+   turso db show warranty-ai --url        # → libsql://warranty-ai-<org>.turso.io
+   turso db tokens create warranty-ai     # → an auth token
+   ```
+2. **Migrate + seed it once** from your machine, pointing the env at the remote DB:
+   ```bash
+   export DATABASE_URL="libsql://warranty-ai-<org>.turso.io"
+   export LIBSQL_AUTH_TOKEN="<token>"
+   npm run seed     # applies ./drizzle migrations to Turso, then loads the sample tickets
+   ```
+   The running app also auto-applies migrations on first query via `ensureMigrated()`, against
+   whichever DB `DATABASE_URL` points at — so seeding is optional, but it gives the dashboard a
+   live Early Warning on first load.
+3. **Set the Vercel project env vars** (Project → Settings → Environment Variables):
+   `ANTHROPIC_API_KEY`, `DATABASE_URL` (the `libsql://…` URL), `LIBSQL_AUTH_TOKEN`, and optionally
+   `ANTHROPIC_MODEL`. Do **not** prefix any of them with `NEXT_PUBLIC_`.
+4. **Deploy** (`vercel`, or push to the connected Git repo). Every serverless invocation and the
+   dashboard read the same Turso DB, so quality/spend data persists across deploys.
+
+Local dev is unchanged: leave `DATABASE_URL` unset and it uses the zero-setup SQLite file.
 
 ---
 

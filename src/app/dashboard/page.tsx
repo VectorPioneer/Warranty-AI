@@ -1,6 +1,7 @@
 import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
 import { getDashboardData, type CountBucket, type DayBucket } from "@/db/queries";
+import { estimateImpact } from "@/lib/impact";
 
 // Always read fresh from the tickets table; libsql needs the Node runtime.
 export const dynamic = "force-dynamic";
@@ -16,6 +17,10 @@ function fmtTokens(n: number): string {
 }
 function pct(n: number): string {
   return `${Math.round(n * 100)}%`;
+}
+function fmtHours(h: number): string {
+  if (h === 0) return "0 hrs";
+  return h < 10 ? `${h.toFixed(1)} hrs` : `${Math.round(h)} hrs`;
 }
 
 function BarList({ rows, max }: { rows: CountBucket[]; max: number }) {
@@ -100,6 +105,13 @@ export default async function DashboardPage() {
   const prodMax = Math.max(0, ...data.topProducts.map((b) => b.count));
   const avgCost = data.totalTickets > 0 ? data.totalCostUsd / data.totalTickets : 0;
 
+  // Estimated impact for a non-technical buyer: auto-handled volume → labour saved,
+  // shown against the actual AI spend so the ROI is obvious. Counts are real; the
+  // minutes/rate are illustrative assumptions (src/lib/impact.ts).
+  const impact = estimateImpact(data.deflectionEligibleCount);
+  const roi =
+    data.totalCostUsd > 0 ? `${Math.round(impact.labourSavedUsd / data.totalCostUsd)}×` : "—";
+
   return (
     <div className="wrap">
       <SiteHeader active="dashboard" />
@@ -134,6 +146,44 @@ export default async function DashboardPage() {
           <div className="v ember">{data.earlyWarnings.length}</div>
           <div className="sub">
             {data.escalatedCount} escalated · {data.consumerLawFlagCount} consumer-law
+          </div>
+        </div>
+      </div>
+
+      {/* Estimated impact — value for a non-technical buyer, beside the actual AI spend */}
+      <div className="panel" style={{ marginBottom: 18 }}>
+        <div className="phead">
+          <span className="ix">$</span>
+          <h2>Estimated impact · illustrative</h2>
+        </div>
+        <div className="pbody">
+          <div className="dash-grid" style={{ marginBottom: 12 }}>
+            <div className="stat">
+              <div className="k">Tickets auto-handled</div>
+              <div className="v ember">{impact.autoHandled}</div>
+              <div className="sub">high-confidence, non-escalated, informational</div>
+            </div>
+            <div className="stat">
+              <div className="k">Agent time saved</div>
+              <div className="v">{fmtHours(impact.hoursSaved)}</div>
+              <div className="sub">@ {impact.minutesPerTicket} min / ticket</div>
+            </div>
+            <div className="stat">
+              <div className="k">Est. labour saved</div>
+              <div className="v ember">{fmtUsd(impact.labourSavedUsd)}</div>
+              <div className="sub">@ ${impact.agentHourly} / agent-hour</div>
+            </div>
+            <div className="stat">
+              <div className="k">AI spend (actual)</div>
+              <div className="v">{fmtUsd(data.totalCostUsd)}</div>
+              <div className="sub">≈ {roi} labour saved per $1 spent</div>
+            </div>
+          </div>
+          <div className="note">
+            Ticket counts are real (from the tickets ledger). The{" "}
+            <b>{impact.minutesPerTicket} min/ticket</b> and <b>${impact.agentHourly}/agent-hour</b>{" "}
+            figures are <b>illustrative</b> planning assumptions — tune them in{" "}
+            <span style={{ fontFamily: "var(--mono)" }}>src/lib/impact.ts</span>.
           </div>
         </div>
       </div>

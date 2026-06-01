@@ -1,29 +1,29 @@
 @import "tailwindcss";
 
 /* ──────────────────────────────────────────────────────────────────────────
-   Monochrome (black & white) editorial theme.
+   Ember / warm-dark editorial theme (ported from reference/warranty-ai-demo.html).
    Font family variables (--font-*) are provided by next/font in layout.tsx.
    ────────────────────────────────────────────────────────────────────────── */
 :root {
-  --bg: #0a0a0a;
-  --bg-2: #111111;
-  --surface: #161616;
-  --surface-2: #1d1d1d;
-  --line: #333333;
-  --line-soft: #262626;
-  --ink: #f5f5f5;
-  --ink-2: #c8c8c8;
-  --mut: #8c8c8c;
-  --mut-2: #666666;
-  --ember: #ffffff;
-  --ember-2: #ffffff;
-  --ember-dim: #555555;
-  --sage: #d4d4d4;
-  --amber: #a8a8a8;
-  --clay: #ededed;
-  --sky: #cfcfcf;
-  --radius: 0;
-  --radius-sm: 0;
+  --bg: #15110d;
+  --bg-2: #1b1610;
+  --surface: #211b14;
+  --surface-2: #272018;
+  --line: #3a3025;
+  --line-soft: #2e261d;
+  --ink: #f3ebdd;
+  --ink-2: #d8ccb8;
+  --mut: #9d8f7a;
+  --mut-2: #7d715f;
+  --ember: #ef7a3d;
+  --ember-2: #ff905a;
+  --ember-dim: #7a4123;
+  --sage: #86b06d;
+  --amber: #e3ad44;
+  --clay: #dd5d3e;
+  --sky: #7fa6c4;
+  --radius: 14px;
+  --radius-sm: 9px;
 
   --mono: var(--font-ibm-mono), "IBM Plex Mono", ui-monospace, monospace;
   --sans: var(--font-ibm-sans), "IBM Plex Sans", system-ui, sans-serif;
@@ -56,8 +56,8 @@ body::before {
   z-index: 0;
   pointer-events: none;
   background:
-    radial-gradient(1100px 520px at 78% -8%, rgba(255, 255, 255, 0.16), transparent 60%),
-    radial-gradient(900px 600px at 5% 110%, rgba(255, 255, 255, 0.06), transparent 55%);
+    radial-gradient(1100px 520px at 78% -8%, rgba(239, 122, 61, 0.16), transparent 60%),
+    radial-gradient(900px 600px at 5% 110%, rgba(255, 145, 90, 0.06), transparent 55%);
 }
 body::after {
   content: "";
@@ -100,7 +100,7 @@ header.site {
   border-radius: 11px;
   display: grid;
   place-items: center;
-  background: linear-gradient(155deg, #1f1f1f, #0e0e0e);
+  background: linear-gradient(155deg, #2a2118, #1a1510);
   border: 1px solid var(--line);
   box-shadow: 0 6px 22px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
@@ -140,7 +140,7 @@ header.site {
 }
 .pill.live {
   color: var(--sage);
-  border-color: #3a3a3a;
+  border-color: #3c5234;
 }
 a.pill:hover {
   border-color: var(--ember-dim);
@@ -149,7 +149,7 @@ a.pill:hover {
 a.pill.active {
   color: var(--ember-2);
   border-color: var(--ember-dim);
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(239, 122, 61, 0.12);
 }
 .dot {
   display: inline-block;
@@ -158,18 +158,18 @@ a.pill.active {
   border-radius: 50%;
   background: var(--sage);
   margin-right: 6px;
-  box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.6);
+  box-shadow: 0 0 0 0 rgba(134, 176, 109, 0.6);
   animation: pulse 2.4s infinite;
 }
 @keyframes pulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.5);
+    box-shadow: 0 0 0 0 rgba(134, 176, 109, 0.5);
   }
   70% {
-    box-shadow: 0 0 0 6px rgba(255, 255, 255, 0);
+    box-shadow: 0 0 0 6px rgba(134, 176, 109, 0);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0);
+    box-shadow: 0 0 0 0 rgba(134, 176, 109, 0);
   }
 }
 
@@ -285,7 +285,7 @@ a.pill.active {
 }
 .sample:hover {
   border-color: var(--ember-dim);
-  background: #1f1f1f;
+  background: #2c241b;
   transform: translateX(2px);
 }
 .sample .tg {
@@ -306,14 +306,59 @@ a.pill.active {
 }
 .sample.sel {
   border-color: var(--ember);
-  background: #222222;
+  background: #2e251a;
+}
+
+/* inbox rows (sender · subject · snippet) */
+.inrow {
+  align-items: stretch;
+}
+.in-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.in-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.in-from {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--mut);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.in-subj {
+  font-size: 13.4px;
+  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.in-snip {
+  font-size: 12.3px;
+  color: var(--mut);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.inrow .tg {
+  margin-top: 0;
 }
 
 textarea {
   width: 100%;
   min-height: 120px;
   resize: vertical;
-  background: #0d0d0d;
+  background: #17120c;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   color: var(--ink);
@@ -348,11 +393,11 @@ textarea.invalid {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   font-weight: 600;
-  color: #000000;
+  color: #1a1109;
   background: linear-gradient(180deg, var(--ember-2), var(--ember));
   padding: 13px 20px;
   border-radius: 10px;
-  box-shadow: 0 8px 22px rgba(255, 255, 255, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  box-shadow: 0 8px 22px rgba(239, 122, 61, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.25);
   transition: transform 0.15s, box-shadow 0.15s, filter 0.15s;
 }
 .run:hover {
@@ -612,7 +657,7 @@ textarea.invalid {
   font-size: 10.5px;
   font-weight: 600;
   color: var(--ember-2);
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(239, 122, 61, 0.14);
   border: 1px solid var(--ember-dim);
   border-radius: 5px;
   cursor: pointer;
@@ -620,7 +665,7 @@ textarea.invalid {
   transition: background 0.15s, transform 0.15s;
 }
 .cite:hover {
-  background: rgba(255, 255, 255, 0.25);
+  background: rgba(239, 122, 61, 0.26);
   transform: translateY(-1px);
 }
 .replyfoot {
@@ -895,10 +940,10 @@ footer.site b {
   color: var(--ember-2);
 }
 .tab.on {
-  color: #000000;
+  color: #1a1109;
   background: linear-gradient(180deg, var(--ember-2), var(--ember));
   border-color: transparent;
-  box-shadow: 0 6px 18px rgba(255, 255, 255, 0.22);
+  box-shadow: 0 6px 18px rgba(239, 122, 61, 0.22);
 }
 
 /* ── confidence meter ─────────────────────────────────────────────────── */
@@ -959,8 +1004,8 @@ footer.site b {
   gap: 11px;
   padding: 11px 13px;
   margin-bottom: 12px;
-  border: 1px solid #444444;
-  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid #7a3a2a;
+  background: rgba(221, 93, 62, 0.09);
   border-radius: 8px;
 }
 .escicon {
@@ -987,8 +1032,8 @@ footer.site b {
 .clcallout {
   margin-top: 12px;
   padding: 12px 13px;
-  border: 1px solid #3a3a3a;
-  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid #6b5326;
+  background: rgba(227, 173, 68, 0.08);
   border-radius: 8px;
 }
 .cltitle {
@@ -1016,7 +1061,7 @@ footer.site b {
 /* ── parts finder ─────────────────────────────────────────────────────── */
 .pinput {
   width: 100%;
-  background: #0d0d0d;
+  background: #17120c;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   color: var(--ink);
@@ -1240,8 +1285,8 @@ footer.site b {
   background: rgba(0, 0, 0, 0.14);
 }
 .fault.hot {
-  border-color: #3a3a3a;
-  background: rgba(255, 255, 255, 0.06);
+  border-color: #5a3a24;
+  background: rgba(239, 122, 61, 0.06);
 }
 .fault .fp {
   font-size: 13px;
@@ -1317,11 +1362,11 @@ footer.site b {
 
 /* early warning */
 .ew-panel {
-  border-color: #3a3a3a;
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.34), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  border-color: #5a3a24;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.34), inset 0 0 0 1px rgba(239, 122, 61, 0.12);
 }
 .ew-panel .phead {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(239, 122, 61, 0.06);
 }
 .ews {
   display: flex;
@@ -1333,8 +1378,8 @@ footer.site b {
   grid-template-columns: 1fr auto;
   gap: 10px 14px;
   align-items: center;
-  border: 1px solid #3a3a3a;
-  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid #5a3a24;
+  background: rgba(239, 122, 61, 0.06);
   border-radius: 9px;
   padding: 13px 15px;
 }
@@ -1391,46 +1436,4 @@ footer.site b {
 }
 .ew-ok .dot {
   animation: none;
-}
-
-/* ── squared corners — remove radius from all containers/chips (keep circles) ── */
-.mark,
-.pill,
-.tag,
-.wbadge,
-.run,
-.cite,
-.srcn,
-.relbar,
-.relbar > i,
-.copy,
-.src,
-.warr,
-.err,
-.how,
-.how summary,
-.howbody,
-.pstep,
-.sample,
-.panel,
-.card,
-.card > .cb,
-.phead,
-.stat,
-.tab,
-.conf-track,
-.conf-fill,
-.escbanner,
-.clcallout,
-.pinput,
-textarea,
-.photoask,
-.partsku,
-.ew,
-.fault,
-.fault .fc,
-.bartrack,
-.bartrack > i,
-.chiptag {
-  border-radius: 0 !important;
 }

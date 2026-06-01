@@ -166,32 +166,49 @@ export const CORPUS: CorpusChunk[] = [
 
 export interface Sample {
   tag: string;
+  /** Sender, as it would appear in an inbox: "Name <email>". Presentation only. */
+  from: string;
+  /** Email subject line. Presentation only. */
+  subject: string;
+  /** The customer message body — this is what is sent to /api/triage. */
   text: string;
 }
 
 export const SAMPLES: Sample[] = [
   {
     tag: "Ignition",
+    from: "Marcus Bell <marcus.bell@gmail.com>",
+    subject: "Drovers 4B igniter clicks but won't light",
     text: "We bought our Drovers 4B about 14 months ago. The igniter clicks on every burner but none of them will light anymore. I can still light it with a match through the hole and it runs fine after that. Is the ignition covered, and how do I fix it?",
   },
   {
     tag: "Rust",
+    from: "Priya Nair <priya.nair@outlook.com>",
+    subject: "Burner tubes rusted through — warranty claim?",
     text: "I've had the Station Kitchen 1800 for just over three years. The burner tubes have rusted through — there are actual holes and the flames are uneven now. Everything else looks okay. Can I get replacement burners under warranty?",
   },
   {
     tag: "Camping",
+    from: "Tom Whitfield <twhitfield@bigpond.com>",
+    subject: "Swagman flame won't turn down to simmer",
     text: "Just got the Swagman two-burner for a camping trip last month. The flame is huge and I can't turn it down low enough to simmer, it scorches everything. Is it faulty?",
   },
   {
     tag: "Parts",
+    from: "Sophie Tran <sophie.tran@gmail.com>",
+    subject: "Part numbers for Coalfield deflector & lid gasket",
     text: "Hi, could you tell me the part numbers for the heat deflector stone and the lid gasket on the Coalfield kamado? I'd like to order replacements.",
   },
   {
     tag: "Complaint",
+    from: "Dave Robertson <dave.r@hotmail.com>",
+    subject: "Third season of problems — I want a refund",
     text: "This is the THIRD season my BBQ has given me grief. Now the whole hood is rusting and the paint is peeling off after barely two years of light use. This is unacceptable for the price — I want a refund or a replacement unit.",
   },
   {
     tag: "Consumer law",
+    from: "Helen Marsh <helen.marsh@gmail.com>",
+    subject: "Cookbox corroded through at six years",
     text: "We've had the Station Kitchen 1800 for about six years and the stainless cookbox has corroded right through — there are actual holes in it now. I know the five-year warranty has run out, but surely a cookbox shouldn't rot through this quickly for a premium outdoor kitchen?",
   },
 ];

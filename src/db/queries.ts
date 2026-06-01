@@ -43,6 +43,7 @@ export interface DashboardData {
   totalInputTokens: number;
   totalOutputTokens: number;
   deflectionEligiblePct: number;
+  deflectionEligibleCount: number;
   escalatedCount: number;
   consumerLawFlagCount: number;
   byCategory: CountBucket[];
@@ -125,6 +126,7 @@ export async function getDashboardData(): Promise<DashboardData> {
     totalInputTokens,
     totalOutputTokens,
     deflectionEligiblePct,
+    deflectionEligibleCount: deflectable,
     escalatedCount: triage.filter((r) => r.escalated).length,
     consumerLawFlagCount: triage.filter((r) => r.consumerLawFlag).length,
     byCategory,

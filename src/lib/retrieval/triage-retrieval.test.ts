@@ -26,16 +26,20 @@ describe("retrieveForTriage — guarantees warranty policy grounding regardless 
     expect(r.some((x) => x.chunk.product.includes("Station Kitchen"))).toBe(true);
   });
 
-  it("guarantees the statutory consumer-guarantee source (id 17) for a lapsed-major-failure", async () => {
-    // Express warranty lapsed (~6 yr) + a major component (cookbox) — the case
-    // where the consumer-law flag should fire and must be groundable.
+  it("force-includes the FULL warranty policy set [14,15,16,17] for a lapsed-major-component failure (statutory-flag guard)", async () => {
+    // GUARD (CLAUDE.md non-negotiable #3): a lapsed express warranty (~6 yr) on a MAJOR
+    // component (cookbox) is exactly when consumerLawConsideration should fire. Id 17 (the
+    // statutory consumer-guarantees note) is the ONLY source that grounds that flag and does
+    // NOT surface lexically here, so it must be force-included alongside 14–16. If a future
+    // "reconcile to the docs" edit narrows WARRANTY_POLICY_IDS back to 14–16, this test fails.
     const r = await retrieveForTriage(
       "We've had the Station Kitchen 1800 about six years and the stainless cookbox has corroded right through, holes in it now, the five-year warranty has run out.",
       4,
     );
     const ids = r.map((x) => x.chunk.id);
-    expect(ids).toContain(17); // statutory consumer-guarantees note must be present
-    expect(ids).toContain(14); // coverage periods (to show the 5-yr part lapsed)
+    for (const id of [14, 15, 16, 17]) {
+      expect(ids, `warranty policy chunk ${id} must be force-included`).toContain(id);
+    }
   });
 
   it("does NOT force warranty policy onto a pure product-info question", async () => {

@@ -7,25 +7,40 @@ import { migrate } from "drizzle-orm/libsql/migrator";
 import * as schema from "./schema";
 
 /**
- * Drizzle client over libsql (SQLite-compatible), the zero-setup default driver.
- * Migrations from ./drizzle are applied automatically on first access, so
- * `npm run dev` works with no DB infrastructure and no manual migrate step.
+ * Drizzle client over libsql (SQLite-compatible). The SAME driver and schema work
+ * for two deployment shapes — no dialect change:
+ *   • Local dev (default): a zero-setup SQLite file (`file:` / SQLITE_PATH). No auth.
+ *   • Production: a hosted libsql database such as Turso (`libsql://` / `https://`),
+ *     authenticated with LIBSQL_AUTH_TOKEN (or TURSO_AUTH_TOKEN). This is what makes
+ *     the app deployable to an ephemeral-filesystem host like Vercel — see README.md.
  *
- * To move to Postgres, see src/db/schema.pg.ts and README.md.
+ * Migrations from ./drizzle are applied automatically on first access (ensureMigrated),
+ * against whichever database resolveConfig() selects — local file or remote Turso alike.
+ *
+ * Postgres is a separate, documented alternative (src/db/schema.pg.ts) and stays rejected
+ * here so it can't be used by accident with the libsql driver.
  */
 
-function resolveUrl(): string {
+/** Match a REMOTE libsql endpoint (Turso): libsql:// (or its ws/http transports). */
+const REMOTE_LIBSQL = /^(libsql|wss?|https?):\/\//i;
+
+function resolveConfig(): { url: string; authToken?: string } {
   const dbUrl = process.env.DATABASE_URL;
   if (dbUrl && /^postgres(ql)?:\/\//i.test(dbUrl)) {
     throw new Error(
-      "A Postgres DATABASE_URL is set, but this PoC defaults to the SQLite/libsql driver. " +
-        "Follow src/db/schema.pg.ts + README.md to switch the driver, or unset DATABASE_URL " +
-        "to use zero-setup SQLite.",
+      "A Postgres DATABASE_URL is set, but this app uses the libsql driver. " +
+        "Use a libsql:// (Turso) or file: URL here, or follow src/db/schema.pg.ts + " +
+        "README.md to switch the driver to Postgres.",
     );
   }
-  if (dbUrl) return dbUrl; // a libsql url (file: or libsql:) is fine as-is
+  const authToken = process.env.LIBSQL_AUTH_TOKEN ?? process.env.TURSO_AUTH_TOKEN;
+  if (dbUrl) {
+    // Remote libsql (Turso) needs an auth token; a local file: libsql url does not.
+    return REMOTE_LIBSQL.test(dbUrl) ? { url: dbUrl, authToken } : { url: dbUrl };
+  }
   const path = process.env.SQLITE_PATH ?? "./warranty.db";
-  return path.startsWith("file:") || path.startsWith("libsql:") ? path : `file:${path}`;
+  const url = path.startsWith("file:") || path.startsWith("libsql:") ? path : `file:${path}`;
+  return { url };
 }
 
 // Cache the client + db across hot reloads in dev to avoid leaking connections.
@@ -35,7 +50,7 @@ const globalForDb = globalThis as unknown as {
 };
 
 export const db: LibSQLDatabase<typeof schema> =
-  globalForDb.__warrantyDb ?? drizzle(createClient({ url: resolveUrl() }), { schema });
+  globalForDb.__warrantyDb ?? drizzle(createClient(resolveConfig()), { schema });
 
 if (!globalForDb.__warrantyDb) globalForDb.__warrantyDb = db;
 

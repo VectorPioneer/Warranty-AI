@@ -6,16 +6,34 @@
  *
  *   npm run seed           (clears the tickets table, then inserts the seed set)
  *
- * Runs directly against the libsql file (no Next server needed). Idempotent: it
- * recreates the table if missing and replaces existing rows.
+ * Targets the SAME database the app uses (resolves env the same way as src/db/client.ts):
+ *   • local SQLite file by default (SQLITE_PATH, no auth), or
+ *   • a remote libsql database such as Turso (DATABASE_URL=libsql://… plus
+ *     LIBSQL_AUTH_TOKEN / TURSO_AUTH_TOKEN) — so you can seed the deployed DB once.
+ * Runs directly against libsql (no Next server needed). Idempotent: it migrates,
+ * clears the table, then re-inserts the deterministic seed set.
  */
 import { createClient } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
 
-const SQLITE_PATH = process.env.SQLITE_PATH ?? "./warranty.db";
-const url = SQLITE_PATH.startsWith("file:") ? SQLITE_PATH : `file:${SQLITE_PATH}`;
-const db = createClient({ url });
+// Resolve the DB connection the same way the app does (src/db/client.ts).
+const REMOTE_LIBSQL = /^(libsql|wss?|https?):\/\//i;
+const dbUrl = process.env.DATABASE_URL;
+if (dbUrl && /^postgres(ql)?:\/\//i.test(dbUrl)) {
+  throw new Error("Seed targets the libsql driver; set a libsql:// (Turso) or file: DATABASE_URL.");
+}
+let clientConfig, url;
+if (dbUrl) {
+  url = dbUrl;
+  const authToken = process.env.LIBSQL_AUTH_TOKEN ?? process.env.TURSO_AUTH_TOKEN;
+  clientConfig = REMOTE_LIBSQL.test(dbUrl) ? { url, authToken } : { url };
+} else {
+  const SQLITE_PATH = process.env.SQLITE_PATH ?? "./warranty.db";
+  url = SQLITE_PATH.startsWith("file:") ? SQLITE_PATH : `file:${SQLITE_PATH}`;
+  clientConfig = { url };
+}
+const db = createClient(clientConfig);
 
 // Apply migrations the SAME way the app does (records Drizzle's migration tracker),
 // so the app's runtime auto-migrate is a consistent no-op afterwards.

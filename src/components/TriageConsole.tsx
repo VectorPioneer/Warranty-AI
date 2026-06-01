@@ -141,27 +141,34 @@ export default function TriageConsole() {
       {/* LEFT — incoming */}
       <section className="panel">
         <div className="phead">
-          <span className="ix">01</span>
-          <h2>Incoming Enquiry</h2>
+          <span className="ix">✉</span>
+          <h2>Inbox</h2>
         </div>
         <div className="pbody">
-          <div className="slabel">Try a sample customer message</div>
-          <div className="samples">
+          <div className="slabel">Customer inbox — pick a message to triage</div>
+          <div className="samples inbox">
             {SAMPLES.map((s, i) => (
               <button
                 key={s.tag}
                 type="button"
-                className={`sample${selectedSample === i ? " sel" : ""}`}
+                className={`sample inrow${selectedSample === i ? " sel" : ""}`}
                 onClick={() => pickSample(i)}
+                aria-label={`Open email from ${s.from}: ${s.subject}`}
               >
-                <span className="tg">{s.tag}</span>
-                <span className="tx">{s.text}</span>
+                <span className="in-main">
+                  <span className="in-top">
+                    <span className="in-from">{s.from}</span>
+                    <span className="tg">{s.tag}</span>
+                  </span>
+                  <span className="in-subj">{s.subject}</span>
+                  <span className="in-snip">{s.text}</span>
+                </span>
               </button>
             ))}
           </div>
 
           <div className="slabel" style={{ marginTop: 6 }}>
-            …or paste your own
+            …or paste a different email / question
           </div>
           <textarea
             ref={textareaRef}

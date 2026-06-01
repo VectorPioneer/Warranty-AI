@@ -1,6 +1,7 @@
 import SiteHeader from "@/components/SiteHeader";
 import ServiceConsole from "@/components/ServiceConsole";
 import HowItWorks from "@/components/HowItWorks";
+import { BRAND, DEMO_DISCLAIMER } from "@/lib/brand";
 
 export default function Home() {
   return (
@@ -19,10 +20,11 @@ export default function Home() {
       <HowItWorks />
 
       <footer className="site">
-        <div>
-          <b>Demonstration build.</b> Ironbark Outdoor Co. is a fictional brand; products, part
-          numbers and warranty terms are illustrative.
-        </div>
+        {BRAND.isDemo && (
+          <div>
+            <b>Demonstration build.</b> {DEMO_DISCLAIMER}
+          </div>
+        )}
         <div>Grounded retrieval-augmented triage · server-side, tool-use, every claim cited.</div>
       </footer>
     </div>
